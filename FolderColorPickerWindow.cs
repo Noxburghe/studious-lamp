@@ -16,24 +16,29 @@ namespace FolderColor.Editor
             window.selectedFolderPaths = new List<string>(folderPaths);
 
             if (folderPaths.Count > 0 &&
-                FolderColorStore.TryGetColor(folderPaths[0], out Color existingColor))
+                FolderColorRepository.Reader.TryGetColor(folderPaths[0], out Color existingColor))
             {
                 window.selectedColor = existingColor;
             }
 
-            window.ShowModalUtility();
+            window.minSize = new Vector2(280f, 100f);
+            window.ShowUtility();
         }
 
         private void OnGUI()
         {
-            selectedColor = EditorGUILayout.ColorField("Folder Color", selectedColor);
+            selectedColor = EditorGUILayout.ColorField(
+                new GUIContent("Folder Color"),
+                selectedColor,
+                showEyedropper: true,
+                showAlpha: false,
+                hdr: false);
 
-            GUILayout.FlexibleSpace();
             using (new EditorGUILayout.HorizontalScope())
             {
-                if (GUILayout.Button("Apply"))
+                if (GUILayout.Button($"Apply to {selectedFolderPaths.Count} Folders"))
                 {
-                    FolderColorStore.SetColors(selectedFolderPaths, selectedColor);
+                    FolderColorRepository.Writer.SetColors(selectedFolderPaths, selectedColor);
                     EditorApplication.RepaintProjectWindow();
                     Close();
                 }

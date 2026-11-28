@@ -5,43 +5,43 @@ using UnityEngine;
 
 namespace FolderColor.Editor
 {
-    internal static class FolderColorStore
+    internal sealed class FolderColorStore : IFolderColorReader, IFolderColorWriter
     {
         private const string PrefsKey = "FolderColor.Entries";
 
-        private static readonly Dictionary<string, Color> ColorsByPath = new Dictionary<string, Color>();
+        private readonly Dictionary<string, Color> colorsByPath = new Dictionary<string, Color>();
 
-        static FolderColorStore()
+        internal FolderColorStore()
         {
             LoadColors();
         }
 
-        internal static void SetColors(IEnumerable<string> folderPaths, Color color)
+        public void SetColors(IEnumerable<string> folderPaths, Color color)
         {
             foreach (string path in folderPaths)
             {
-                ColorsByPath[path] = color;
+                colorsByPath[path] = color;
             }
 
             SaveColors();
         }
 
-        internal static void ClearColors(IEnumerable<string> folderPaths)
+        public void ClearColors(IEnumerable<string> folderPaths)
         {
             foreach (string path in folderPaths)
             {
-                ColorsByPath.Remove(path);
+                colorsByPath.Remove(path);
             }
 
             SaveColors();
         }
 
-        internal static bool TryGetColor(string folderPath, out Color color)
+        public bool TryGetColor(string folderPath, out Color color)
         {
-            return ColorsByPath.TryGetValue(folderPath, out color);
+            return colorsByPath.TryGetValue(folderPath, out color);
         }
 
-        private static void LoadColors()
+        private void LoadColors()
         {
             string json = EditorPrefs.GetString(PrefsKey, string.Empty);
 
@@ -61,16 +61,16 @@ namespace FolderColor.Editor
             {
                 if (!string.IsNullOrEmpty(entry.path))
                 {
-                    ColorsByPath[entry.path] = entry.color;
+                    colorsByPath[entry.path] = entry.color;
                 }
             }
         }
 
-        private static void SaveColors()
+        private void SaveColors()
         {
             var data = new FolderColorData();
 
-            foreach (KeyValuePair<string, Color> colorEntry in ColorsByPath)
+            foreach (KeyValuePair<string, Color> colorEntry in colorsByPath)
             {
                 data.entries.Add(new FolderColorEntry
                 {

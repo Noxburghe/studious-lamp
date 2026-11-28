@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
 
@@ -8,8 +7,6 @@ namespace FolderColor.Editor
     internal static class FolderOutlineRenderer
     {
         private const float ListIconSize = 16f;
-
-        private static readonly Dictionary<string, Texture2D> FolderTextures = new Dictionary<string, Texture2D>();
 
         static FolderOutlineRenderer()
         {
@@ -26,24 +23,33 @@ namespace FolderColor.Editor
                 return;
             }
 
-            Rect iconRect = GetFolderIconRect(selectionRect);
-            int size = Mathf.RoundToInt(iconRect.width);
-            bool hasColor = FolderColorStore.TryGetColor(path, out Color color);
-            string textureKey = hasColor
-                ? $"{ColorUtility.ToHtmlStringRGBA(color)}-{size}"
-                : $"outline-{size}";
-
-            if (!FolderTextures.TryGetValue(textureKey, out Texture2D folderTexture) || folderTexture == null)
+            if (!FolderColorRepository.Reader.TryGetColor(path, out Color color))
             {
-                folderTexture = CreateFolderTexture(size, hasColor, color);
-                FolderTextures[textureKey] = folderTexture;
+                return;
             }
+
+            Texture folderIcon = AssetDatabase.GetCachedIcon(path);
+            if (folderIcon == null)
+            {
+                return;
+            }
+
+            Rect iconRect = GetFolderIconRect(selectionRect);
+            const float outlineThickness = 1f;
+            Rect outlineRect = new Rect(
+                iconRect.x - outlineThickness,
+                iconRect.y - outlineThickness,
+                iconRect.width + outlineThickness * 2f,
+                iconRect.height + outlineThickness * 2f);
 
             Color previousGuiColor = GUI.color;
             try
             {
-                GUI.color = Color.white;
-                GUI.DrawTexture(iconRect, folderTexture, ScaleMode.StretchToFill, true);
+                GUI.color = Color.black;
+                GUI.DrawTexture(outlineRect, folderIcon, ScaleMode.ScaleToFit, true);
+
+                GUI.color = color;
+                GUI.DrawTexture(iconRect, folderIcon, ScaleMode.ScaleToFit, true);
             }
             finally
             {
@@ -70,68 +76,6 @@ namespace FolderColor.Editor
                 selectionRect.y + 2f,
                 size,
                 size);
-        }
-
-        private static Texture2D CreateFolderTexture(int size, bool hasColor, Color folderColor)
-        {
-            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
-            {
-                hideFlags = HideFlags.HideAndDontSave,
-                filterMode = FilterMode.Bilinear,
-                wrapMode = TextureWrapMode.Clamp
-            };
-
-            Color transparent = new Color(0f, 0f, 0f, 0f);
-            Color tabColor = Color.Lerp(folderColor, Color.white, 0.18f);
-            float step = 1f / size;
-
-            for (int y = 0; y < size; y++)
-            {
-                for (int x = 0; x < size; x++)
-                {
-                    float px = (x + 0.5f) / size;
-                    float py = 1f - ((y + 0.5f) / size);
-                    bool isInside = IsInsideFolder(px, py);
-                    bool isEdge = isInside &&
-                        (!IsInsideFolder(px - step, py) ||
-                         !IsInsideFolder(px + step, py) ||
-                         !IsInsideFolder(px, py - step) ||
-                         !IsInsideFolder(px, py + step));
-
-                    Color pixelColor = transparent;
-
-                    if (isEdge)
-                    {
-                        pixelColor = Color.black;
-                    }
-                    else if (hasColor && isInside)
-                    {
-                        bool isTab = IsInsideRoundedRect(px, py, 0.10f, 0.16f, 0.48f, 0.36f, 0.06f);
-                        pixelColor = isTab ? tabColor : folderColor;
-                    }
-
-                    texture.SetPixel(x, y, pixelColor);
-                }
-            }
-
-            texture.Apply();
-            return texture;
-        }
-
-        private static bool IsInsideFolder(float x, float y)
-        {
-            return IsInsideRoundedRect(x, y, 0.10f, 0.16f, 0.48f, 0.36f, 0.06f) ||
-                IsInsideRoundedRect(x, y, 0.05f, 0.27f, 0.95f, 0.90f, 0.08f);
-        }
-
-        private static bool IsInsideRoundedRect(float x, float y, float minX, float minY, float maxX, float maxY, float radius)
-        {
-            float closestX = Mathf.Clamp(x, minX + radius, maxX - radius);
-            float closestY = Mathf.Clamp(y, minY + radius, maxY - radius);
-            float dx = x - closestX;
-            float dy = y - closestY;
-
-            return x >= minX && x <= maxX && y >= minY && y <= maxY && dx * dx + dy * dy <= radius * radius;
         }
     }
 }
